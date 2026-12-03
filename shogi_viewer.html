@@ -295,8 +295,7 @@ function render(){
     __scrollMode = "auto";
     if (__flashIdx >= 0) { flashMoveRow(moveRowEls[__flashIdx]); __flashIdx = -1; }
   }
-  counterEl.textContent = currentIndex + " / " + (DATA.snapshots.length - 1) + " 手"
-    + (DATA.puzzle ? "（詰め将棋の答え）" : "");
+  counterEl.textContent = currentIndex + " / " + (DATA.snapshots.length - 1) + " 手";
   updateButtons();
 }
 var ANSWER_CSS = "display:inline-block;padding:3px 7px;margin:0 4px 5px 0;border-radius:4px;border:1px solid #efe8d8;cursor:pointer;white-space:nowrap;";
