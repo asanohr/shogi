@@ -312,13 +312,21 @@ function renderAnswerText(){
 }
 function reserveMochiHeights(){
   __mochiMinH = { b: 0, w: 0 };
-  if (!DATA || !DATA.puzzle || !DATA.snapshots) return;
-  for (var i = 0; i < DATA.snapshots.length; i++) {
-    var sn = DATA.snapshots[i];
+  if (!DATA || !DATA.snapshots) return;
+  var i, sn;
+  for (i = 0; i < DATA.snapshots.length; i++) {
+    sn = DATA.snapshots[i];
     renderMochiRowInto(mochiGoteEl, sn.hands.w, DATA.names && DATA.names.w, true, 0);
     renderMochiRowInto(mochiSenteEl, sn.hands.b, DATA.names && DATA.names.b, false, 0);
     if (mochiGoteEl.offsetHeight > __mochiMinH.w) __mochiMinH.w = mochiGoteEl.offsetHeight;
     if (mochiSenteEl.offsetHeight > __mochiMinH.b) __mochiMinH.b = mochiSenteEl.offsetHeight;
+  }
+  if (!DATA.puzzle) {
+    renderMochiRowInto(mochiGoteEl, { FU: 1 }, DATA.names && DATA.names.w, true, 0);
+    renderMochiRowInto(mochiSenteEl, { FU: 1 }, DATA.names && DATA.names.b, false, 0);
+    var oneW = mochiGoteEl.offsetHeight, oneB = mochiSenteEl.offsetHeight;
+    if (__mochiMinH.w > oneW) __mochiMinH.w = oneW;
+    if (__mochiMinH.b > oneB) __mochiMinH.b = oneB;
   }
 }
 function applyMochiOffset(el, offset){ if (!offset) return; el.style.position = "relative"; el.style.transform = "translate(" + ((offset.dx || 0) * 38) + "px," + ((offset.dy || 0) * 38) + "px)"; }
@@ -527,7 +535,7 @@ function __reportHeight(){
     window.parent.postMessage({ type: "shogiKifuHeight", height: Math.ceil(__appEl.scrollHeight - extra) }, "*");
   } catch (e) {}
 }
-window.addEventListener("resize", function(){ fitMovelistHeight(); if (DATA && DATA.puzzle) { reserveMochiHeights(); render(); } __reportHeight(); });
+window.addEventListener("resize", function(){ fitMovelistHeight(); if (DATA) { reserveMochiHeights(); render(); } __reportHeight(); });
 if (window.ResizeObserver) { new ResizeObserver(__reportHeight).observe(__appEl); } else { window.addEventListener("resize", __reportHeight); setInterval(__reportHeight, 500); }
 })();
 </script>
