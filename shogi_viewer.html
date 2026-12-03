@@ -160,9 +160,10 @@ function paintBoardInto(cellEls, boardMap){
   }
 }
 function highlightCell(cellEls, key){ if (cellEls[key]) cellEls[key].style.background = "#ff9800"; }
-function renderMochiRowInto(container, hand, name, flip){
+function renderMochiRowInto(container, hand, name, flip, minH){
   container.innerHTML = "";
-  container.setAttribute("style", "box-sizing:border-box;padding:" + (flip ? "0 0 6px 0" : "6px 0 0 0") + ";");
+  container.setAttribute("style", "box-sizing:border-box;padding:" + (flip ? "0 0 6px 0" : "6px 0 0 0") + ";"
+    + (minH ? "min-height:" + minH + "px;display:flex;flex-direction:column;justify-content:" + (flip ? "flex-end" : "flex-start") + ";" : ""));
   var inner = document.createElement("div");
   var css = "display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font-weight:bold;font-size:16px;white-space:nowrap;";
   if (flip) css += "transform:rotate(180deg);";
@@ -269,6 +270,7 @@ var counterEl = rEl("counter");
 var moveBodyEl = rEl("moveBody");
 var movelistScrollEl = rEl("movelistScroll");
 var revealBoxEl = rEl("revealBox");
+var __mochiMinH = { b: 0, w: 0 };
 var answerBoxEl = rEl("answerBox");
 var __revealed = false;
 var speedSelect = rEl("speed");
@@ -280,8 +282,8 @@ function render(){
   var snap = DATA.snapshots[currentIndex];
   paintBoardInto(cellEls, snap.board);
   if (currentIndex > 0 && DATA.tos && DATA.tos[currentIndex - 1]) { var lastTo = DATA.tos[currentIndex - 1]; highlightCell(cellEls, lastTo.file + "," + lastTo.rank); }
-  renderMochiRowInto(mochiGoteEl, snap.hands.w, DATA.names && DATA.names.w, true);
-  renderMochiRowInto(mochiSenteEl, snap.hands.b, DATA.names && DATA.names.b, false);
+  renderMochiRowInto(mochiGoteEl, snap.hands.w, DATA.names && DATA.names.w, true, __mochiMinH.w);
+  renderMochiRowInto(mochiSenteEl, snap.hands.b, DATA.names && DATA.names.b, false, __mochiMinH.b);
   applyMochiOffset(mochiGoteEl, DATA.mochiPos && DATA.mochiPos.w);
   applyMochiOffset(mochiSenteEl, DATA.mochiPos && DATA.mochiPos.b);
   if (DATA.puzzle) {
@@ -307,6 +309,17 @@ function renderAnswerText(){
     sp.setAttribute("style", ANSWER_CSS + (i === currentIndex - 1 ? "background:#fff3a0;font-weight:bold;border-color:#e8d98f;" : ""));
     (function(idx, el){ el.addEventListener("click", function(){ stopPlay(); currentIndex = idx + 1; renderBy("none"); }); })(i, sp);
     answerBoxEl.appendChild(sp);
+  }
+}
+function reserveMochiHeights(){
+  __mochiMinH = { b: 0, w: 0 };
+  if (!DATA || !DATA.puzzle || !DATA.snapshots) return;
+  for (var i = 0; i < DATA.snapshots.length; i++) {
+    var sn = DATA.snapshots[i];
+    renderMochiRowInto(mochiGoteEl, sn.hands.w, DATA.names && DATA.names.w, true, 0);
+    renderMochiRowInto(mochiSenteEl, sn.hands.b, DATA.names && DATA.names.b, false, 0);
+    if (mochiGoteEl.offsetHeight > __mochiMinH.w) __mochiMinH.w = mochiGoteEl.offsetHeight;
+    if (mochiSenteEl.offsetHeight > __mochiMinH.b) __mochiMinH.b = mochiSenteEl.offsetHeight;
   }
 }
 function applyMochiOffset(el, offset){ if (!offset) return; el.style.position = "relative"; el.style.transform = "translate(" + ((offset.dx || 0) * 38) + "px," + ((offset.dy || 0) * 38) + "px)"; }
@@ -483,6 +496,7 @@ function showPayload(payload){
   document.getElementById("controls").style.display = (DATA.hasMoves && !isPuzzle) ? "" : "none";
   rEl("movelistWrap").style.display = (DATA.hasMoves && !isPuzzle) ? "" : "none";
   document.body.classList.toggle("kse-no-moves", !DATA.hasMoves || isPuzzle);
+  reserveMochiHeights();
   render();
   fitMovelistHeight();
 }
@@ -514,7 +528,7 @@ function __reportHeight(){
     window.parent.postMessage({ type: "shogiKifuHeight", height: Math.ceil(__appEl.scrollHeight - extra) }, "*");
   } catch (e) {}
 }
-window.addEventListener("resize", function(){ fitMovelistHeight(); __reportHeight(); });
+window.addEventListener("resize", function(){ fitMovelistHeight(); if (DATA && DATA.puzzle) { reserveMochiHeights(); render(); } __reportHeight(); });
 if (window.ResizeObserver) { new ResizeObserver(__reportHeight).observe(__appEl); } else { window.addEventListener("resize", __reportHeight); setInterval(__reportHeight, 500); }
 })();
 </script>
