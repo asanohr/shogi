@@ -53,6 +53,10 @@
 </div>
 </td>
 </tr></table>
+<div data-r="revealBox" style="display:none;text-align:center;margin-top:14px;">
+<button data-a="reveal" style="background:#a33b2e;color:#fff;border:1px solid #a33b2e;border-radius:6px;padding:9px 24px;font-size:15px;cursor:pointer;">答えを見る</button>
+</div>
+<div data-r="answerBox" style="display:none;margin-top:12px;font-size:13px;line-height:1.5;"></div>
 </div>
 <script>
 (function(){
@@ -219,6 +223,7 @@ function notationForCompact(mv, prevTo){
     ? (mark + (mv.promoted ? "同" : "同　") + KANJI[mv.baseType])
     : (mark + (ZEN[mv.to.file] || mv.to.file) + (KAN[mv.to.rank - 1] || mv.to.rank) + KANJI[mv.baseType]);
   if (mv.drop && mv.dropAmbiguous) s += "打";
+  if (mv.dis) s += mv.dis;
   if (mv.promoted) s += "成";
   s += formatConsiderationTime(mv.time);
   return s;
@@ -247,7 +252,7 @@ function expandPayload(payload){
     prevTo = mv.to;
     snapshots.push({ board: cloneMap(state.board), hands: cloneHands(state.hands) });
   });
-  return { snapshots: snapshots, notations: notations, tos: tos, names: payload.names, hasMoves: (payload.moves || []).length > 0, crop: payload.crop || null, mochiPos: payload.mochiPos || null };
+  return { snapshots: snapshots, notations: notations, tos: tos, names: payload.names, hasMoves: (payload.moves || []).length > 0, puzzle: !!payload.puzzle, crop: payload.crop || null, mochiPos: payload.mochiPos || null };
 }
 function decodeHashPayload(){
   var m = (location.hash || "").match(/^#d=(.+)$/);
@@ -263,6 +268,9 @@ var mochiSenteEl = rEl("mochiSente");
 var counterEl = rEl("counter");
 var moveBodyEl = rEl("moveBody");
 var movelistScrollEl = rEl("movelistScroll");
+var revealBoxEl = rEl("revealBox");
+var answerBoxEl = rEl("answerBox");
+var __revealed = false;
 var speedSelect = rEl("speed");
 var cellEls = null;
 var DATA = null;
@@ -276,12 +284,30 @@ function render(){
   renderMochiRowInto(mochiSenteEl, snap.hands.b, DATA.names && DATA.names.b, false);
   applyMochiOffset(mochiGoteEl, DATA.mochiPos && DATA.mochiPos.w);
   applyMochiOffset(mochiSenteEl, DATA.mochiPos && DATA.mochiPos.b);
-  var moveRowEls = buildMoveRowsInto(moveBodyEl, DATA.notations, currentIndex - 1, function(idx){ stopPlay(); currentIndex = idx + 1; __flashIdx = idx; renderBy("none"); });
-  scrollMoveListToCurrent(moveRowEls, __scrollMode);
-  __scrollMode = "auto";
-  if (__flashIdx >= 0) { flashMoveRow(moveRowEls[__flashIdx]); __flashIdx = -1; }
-  counterEl.textContent = currentIndex + " / " + (DATA.snapshots.length - 1) + " 手";
+  if (DATA.puzzle) {
+    renderAnswerText();
+    __scrollMode = "auto"; __flashIdx = -1;
+  } else {
+    var moveRowEls = buildMoveRowsInto(moveBodyEl, DATA.notations, currentIndex - 1, function(idx){ stopPlay(); currentIndex = idx + 1; __flashIdx = idx; renderBy("none"); });
+    scrollMoveListToCurrent(moveRowEls, __scrollMode);
+    __scrollMode = "auto";
+    if (__flashIdx >= 0) { flashMoveRow(moveRowEls[__flashIdx]); __flashIdx = -1; }
+  }
+  counterEl.textContent = currentIndex + " / " + (DATA.snapshots.length - 1) + " 手"
+    + (DATA.puzzle ? "（詰め将棋の答え）" : "");
   updateButtons();
+}
+var ANSWER_CSS = "display:inline-block;padding:3px 7px;margin:0 4px 5px 0;border-radius:4px;border:1px solid #efe8d8;cursor:pointer;white-space:nowrap;";
+function renderAnswerText(){
+  if (!answerBoxEl || !__revealed) return;
+  answerBoxEl.innerHTML = "";
+  for (var i = 0; i < DATA.notations.length; i++) {
+    var sp = document.createElement("span");
+    sp.textContent = DATA.notations[i];
+    sp.setAttribute("style", ANSWER_CSS + (i === currentIndex - 1 ? "background:#fff3a0;font-weight:bold;border-color:#e8d98f;" : ""));
+    (function(idx, el){ el.addEventListener("click", function(){ stopPlay(); currentIndex = idx + 1; renderBy("none"); }); })(i, sp);
+    answerBoxEl.appendChild(sp);
+  }
 }
 function applyMochiOffset(el, offset){ if (!offset) return; el.style.position = "relative"; el.style.transform = "translate(" + ((offset.dx || 0) * 38) + "px," + ((offset.dy || 0) * 38) + "px)"; }
 var SCROLL_TAIL_ROWS = 2;
@@ -431,6 +457,14 @@ aEl("prev").addEventListener("click", function(){ stopPlay(); if (currentIndex >
 aEl("next").addEventListener("click", function(){ stopPlay(); var last = DATA.snapshots.length - 1; if (currentIndex < last) { currentIndex++; playKomaSound(); } renderBy("top"); });
 aEl("last").addEventListener("click", function(){ stopPlay(); currentIndex = DATA.snapshots.length - 1; renderBy("top"); });
 aEl("play").addEventListener("click", function(){ if (playTimer) stopPlay(); else startPlay(); });
+aEl("reveal").addEventListener("click", function(){
+  __revealed = true;
+  revealBoxEl.style.display = "none";
+  document.getElementById("controls").style.display = "";
+  answerBoxEl.style.display = "";
+  render();
+  try { __reportHeight(); } catch (e) {}
+});
 var emptyMsg = document.getElementById("empty-msg");
 var layoutTable = document.getElementById("layout-table");
 function showEmpty(msg){ if (msg) emptyMsg.textContent = msg; emptyMsg.style.display = ""; layoutTable.style.display = "none"; document.getElementById("controls").style.display = "none"; }
@@ -441,9 +475,14 @@ function showPayload(payload){
   DATA = expandPayload(payload);
   cellEls = buildBoardSkeleton(boardAreaEl, DATA.crop);
   currentIndex = 0;
-  document.getElementById("controls").style.display = DATA.hasMoves ? "" : "none";
-  rEl("movelistWrap").style.display = DATA.hasMoves ? "" : "none";
-  document.body.classList.toggle("kse-no-moves", !DATA.hasMoves);
+  var isPuzzle = !!DATA.puzzle && DATA.hasMoves;
+  __revealed = false;
+  revealBoxEl.style.display = isPuzzle ? "" : "none";
+  answerBoxEl.style.display = "none";
+  answerBoxEl.innerHTML = "";
+  document.getElementById("controls").style.display = (DATA.hasMoves && !isPuzzle) ? "" : "none";
+  rEl("movelistWrap").style.display = (DATA.hasMoves && !isPuzzle) ? "" : "none";
+  document.body.classList.toggle("kse-no-moves", !DATA.hasMoves || isPuzzle);
   render();
   fitMovelistHeight();
 }
