@@ -68,8 +68,17 @@ var STACKED_TYPES = {NY:1,NK:1,NG:1};
 var HAND_ORDER = ["HI","KA","KI","GI","KE","KY","FU"];
 var ZEN = "０１２３４５６７８９";
 var KAN = "一二三四五六七八九";
-var CELL_CSS = "border:1px solid #6b4d24;text-align:center;vertical-align:middle;font-size:22px;user-select:none;box-sizing:border-box;width:38px;height:38px;background:#dcb35c;padding:0;";
-var LABEL_CSS = "text-align:center;vertical-align:middle;font-size:14px;color:#5a4a34;box-sizing:border-box;padding:0;border:none;background:#dcb35c;";
+var BOARD_CELL_MAX = 38, BOARD_CELL = 38;
+var BOARD_LABEL_RIGHT = 14, BOARD_LABEL_TOP = 14;
+var CELL_CSS = "";
+function rebuildCellCss(){
+  var fs = Math.max(10, Math.round(22 * BOARD_CELL / BOARD_CELL_MAX));
+  CELL_CSS = "border:1px solid #6b4d24;text-align:center;vertical-align:middle;font-size:" + fs
+    + "px;user-select:none;box-sizing:border-box;width:" + BOARD_CELL + "px;height:" + BOARD_CELL
+    + "px;background:#dcb35c;padding:0;";
+}
+rebuildCellCss();
+var LABEL_CSS = "text-align:center;vertical-align:middle;font-size:12px;color:#5a4a34;box-sizing:border-box;padding:0;border:none;background:#dcb35c;";
 var KOMA_W = 30, KOMA_H = 34;
 var BOARD_KOMA_FONT_PX = 21;
 var KOMA_CLIP = "polygon(50% 0%,96% 22%,100% 100%,0% 100%,4% 22%)";
@@ -104,9 +113,25 @@ function fillKomaContent(inner, type, emphasis, promoted, basePx){
     inner.appendChild(span);
   }
 }
+function fitBoardSize(){
+  var app = document.getElementById("app");
+  if (!app) return;
+  var cs = window.getComputedStyle(app);
+  var avail = app.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+  var cell = Math.floor((avail - BOARD_LABEL_RIGHT - 12) / 9);
+  if (!(cell > 0)) cell = BOARD_CELL_MAX;
+  if (cell > BOARD_CELL_MAX) cell = BOARD_CELL_MAX;
+  if (cell < 24) cell = 24;
+  BOARD_CELL = cell;
+  var ratio = cell / BOARD_CELL_MAX;
+  KOMA_W = Math.round(30 * ratio);
+  KOMA_H = Math.round(34 * ratio);
+  BOARD_KOMA_FONT_PX = Math.max(11, Math.round(21 * ratio));
+  rebuildCellCss();
+}
 function buildBoardSkeleton(boardAreaEl, crop){
   crop = crop || { x: 0, y: 0, w: 1, h: 1 };
-  var CELL = 38, LABEL_TOP = 18, LABEL_RIGHT = 20;
+  var CELL = BOARD_CELL, LABEL_TOP = BOARD_LABEL_TOP, LABEL_RIGHT = BOARD_LABEL_RIGHT;
   var fullW = CELL * 9 + LABEL_RIGHT, fullH = LABEL_TOP + CELL * 9;
   var viewW = crop.w * fullW, viewH = crop.h * fullH;
   var offX = crop.x * fullW, offY = crop.y * fullH;
@@ -217,15 +242,25 @@ function formatConsiderationTime(raw){
   if (minutes < 1) return "";
   return String(minutes);
 }
+var PROMOTABLE = {FU:1,KY:1,KE:1,GI:1,KA:1,HI:1};
+function noPromoteMark(mv){
+  if (mv.promoted || mv.drop || !mv.from || !PROMOTABLE[mv.baseType]) return false;
+  if (mv.np) return true;
+  var zone = mv.color === "b" ? [1,2,3] : [7,8,9];
+  return zone.indexOf(mv.from.rank) >= 0 || zone.indexOf(mv.to.rank) >= 0;
+}
 function notationForCompact(mv, prevTo){
   var mark = mv.color === "b" ? "▲" : "△";
   var same = prevTo && prevTo.file === mv.to.file && prevTo.rank === mv.to.rank;
+  var noPro = noPromoteMark(mv);
+  var tail = mv.promoted || noPro || mv.dis;
   var s = same
-    ? (mark + (mv.promoted ? "同" : "同　") + KANJI[mv.baseType])
+    ? (mark + (tail ? "同" : "同　") + KANJI[mv.baseType])
     : (mark + (ZEN[mv.to.file] || mv.to.file) + (KAN[mv.to.rank - 1] || mv.to.rank) + KANJI[mv.baseType]);
   if (mv.drop && mv.dropAmbiguous) s += "打";
   if (mv.dis) s += mv.dis;
   if (mv.promoted) s += "成";
+  else if (noPro) s += "不成";
   s += formatConsiderationTime(mv.time);
   return s;
 }
@@ -493,9 +528,18 @@ function showPayload(payload){
   emptyMsg.style.display = "none";
   layoutTable.style.display = "";
   DATA = expandPayload(payload);
+  fitBoardSize();
   cellEls = buildBoardSkeleton(boardAreaEl, DATA.crop);
   currentIndex = 0;
   var isPuzzle = !!DATA.puzzle && DATA.hasMoves;
+  var controlsEl = document.getElementById("controls");
+  if (isPuzzle) {
+    controlsEl.style.marginTop = "14px";
+    answerBoxEl.parentNode.insertBefore(controlsEl, answerBoxEl);
+  } else {
+    controlsEl.style.marginTop = "";
+    layoutTable.parentNode.insertBefore(controlsEl, layoutTable);
+  }
   __revealed = false;
   revealBoxEl.style.display = isPuzzle ? "" : "none";
   answerBoxEl.style.display = "none";
@@ -535,7 +579,17 @@ function __reportHeight(){
     window.parent.postMessage({ type: "shogiKifuHeight", height: Math.ceil(__appEl.scrollHeight - extra) }, "*");
   } catch (e) {}
 }
-window.addEventListener("resize", function(){ fitMovelistHeight(); if (DATA) { reserveMochiHeights(); render(); } __reportHeight(); });
+window.addEventListener("resize", function(){
+  if (DATA) {
+    var prevCell = BOARD_CELL;
+    fitBoardSize();
+    if (BOARD_CELL !== prevCell) cellEls = buildBoardSkeleton(boardAreaEl, DATA.crop);
+    fitMovelistHeight();
+    reserveMochiHeights();
+    render();
+  } else { fitMovelistHeight(); }
+  __reportHeight();
+});
 if (window.ResizeObserver) { new ResizeObserver(__reportHeight).observe(__appEl); } else { window.addEventListener("resize", __reportHeight); setInterval(__reportHeight, 500); }
 })();
 </script>
