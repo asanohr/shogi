@@ -71,7 +71,7 @@ var HAND_ORDER = ["HI","KA","KI","GI","KE","KY","FU"];
 var ZEN = "０１２３４５６７８９";
 var KAN = "一二三四五六七八九";
 var BOARD_CELL_MAX = 38, BOARD_CELL = 38;
-var KOMA_SCALE = 1, HAND_KOMA_FONT_PX = 19;
+var KOMA_SCALE = 1, HAND_KOMA_FONT_PX = 16;
 var BOARD_LABEL_RIGHT = 20, BOARD_LABEL_TOP = 16;
 var CELL_CSS = "";
 function rebuildCellCss(){
@@ -130,7 +130,7 @@ function fitBoardSize(){
   KOMA_W = Math.round(30 * ratio);
   KOMA_H = Math.round(34 * ratio);
   BOARD_KOMA_FONT_PX = Math.max(11, Math.round(21 * ratio));
-  HAND_KOMA_FONT_PX = Math.max(10, Math.round(19 * ratio));
+  HAND_KOMA_FONT_PX = Math.max(10, Math.round(16 * ratio));
   KOMA_SCALE = ratio;
   rebuildCellCss();
 }
