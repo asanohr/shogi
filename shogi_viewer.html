@@ -92,7 +92,7 @@ function buildKomaShape(w, h){
   var border = document.createElement("div");
   border.setAttribute("style", "position:absolute;inset:0;background:#8a5a2b;clip-path:" + KOMA_CLIP + ";");
   var inner = document.createElement("div");
-  var innerPadTop = (typeof KOMA_FONT_IS_YUJI !== "undefined" && KOMA_FONT_IS_YUJI) ? 1 : 3;
+  var innerPadTop = (typeof KOMA_FONT_IS_YUJI !== "undefined" && KOMA_FONT_IS_YUJI) ? 1 : 4;
   inner.setAttribute("style", "position:absolute;inset:1.5px;background:#f3ddaa;clip-path:" + KOMA_CLIP + ";box-sizing:border-box;padding-top:" + innerPadTop + "px;display:flex;align-items:center;justify-content:center;");
   wrap.appendChild(border);
   wrap.appendChild(inner);
